@@ -34,12 +34,79 @@ The <span class="file">UITour.vue</span> component provides the tour menu and st
 
 ## Adding a Tour
 
-1. Add the tour ID and translated button label to the <span class="variable">tours</span> array in <span class="file">tourFunctions.ts</span>.
+A tour uses one ID across three places: the tour list, tour definitions, and translation messages.
 
-2. Add an entry with the same ID to <span class="variable">tourDefinitions</span>. Each step specifies an <span class="variable">element</span> selector, a <span class="variable">titleKey</span>, a <span class="variable">descriptionKey</span>, and, when needed, a <span class="variable">waitFor</span> condition.
+1. Add the tour ID and translated button label to the `tours` array in `src/components/tourFunctions.ts`. For example:
 
-3. Add the button label and step titles and descriptions to the English <span class="component">i18n</span> block in <span class="file">UITour.vue</span>. Keep the message paths consistent with the keys used in the tour definition. For example: <span class="string">tours.createPoint.steps.1.title</span>.
+   ```ts
+   { id: "createMidpoint", labelKey: "tours.createMidpoint.label" },
+   ```
 
-4. Use an existing wait condition when it matches the step. For a new condition, define what counts as completion. If it installs a watcher, timer, or event listener, return a cleanup function to remove it when the step ends.
+2. Add an entry with the same ID to `tourDefinitions` in `tourFunctions.ts`. Each step specifies an `element` selector, a `titleKey`, a `descriptionKey`, and, when needed, a `waitFor` condition. For example:
+
+   ```ts
+   createMidpoint: [
+     {
+       element: '[data-tour="ta-tools"]',
+       titleKey: "tours.createMidpoint.steps.1.title",
+       descriptionKey: "tours.createMidpoint.steps.1.description",
+       waitFor: clickOrAdvanceIfActive('[data-tour="ta-tools"]'),
+     },
+     {
+       element: "#sphereContainer",
+       titleKey: "tours.createMidpoint.steps.2.title",
+       descriptionKey: "tours.createMidpoint.steps.2.description",
+       waitFor: pointCreated(),
+     },
+   ],
+   ```
+
+   - `element` specifies which element to highlight.
+   - `titleKey` and `descriptionKey` specify the popup text.
+   - `waitFor` determines when the step is finished.
+
+3. Add the button label, step titles, and descriptions to the English `i18n` block in `src/components/UITour.vue`. Keep the message paths consistent with the keys used in the tour definition. For example:
+
+   ```json
+   "createMidpoint": {
+     "label": "Create a Midpoint",
+     "steps": {
+       "1": {
+         "title": "Tools Category",
+         "description": "Open the Tools category."
+       },
+       "2": {
+         "title": "Sphere Canvas",
+         "description": "Click two points to place a midpoint."
+       }
+     }
+   }
+   ```
+
+4. Use an existing `waitFor` condition when it matches the step. For a new condition, define what counts as completion. If it installs a watcher, timer, or event listener, return a cleanup function to remove it when the step ends.
+
+Both `tourFunctions.ts` and `UITour.vue` have a commented-out example called `create_Demo` that you can copy.
 
 The tour engine handles the shared lifecycle, so adding a standard tour usually requires changes to the tour list, definitions, and translation messages.
+
+After adding the tour, run the app, open `/tutorial`, and test it. Try incorrect clicks too, to make sure the tour waits instead of moving on. The Tour Documentation lists the ready-made `waitFor` functions, the `data-tour` names, how to write your own `waitFor`, and a worked example.
+
+
+## Choosing Element Targets
+
+Each tour step’s `element` value is a CSS selector that Driver.js uses to find and highlight an element. Before using a selector, make sure it matches an element in the application.
+
+The interface already uses `data-tour` attributes for many tool buttons, tabs, and groups. For example, `[data-tour="bu-point"]` targets the point tool button. A selector such as `#sphereContainer` targets an element by its HTML `id`.
+
+If a selector does not match an element, Driver.js cannot reliably highlight the intended target, and a click-based `waitFor` condition may not be able to listen for a click. Check the selector in the component that renders the target.
+
+
+
+## Troubleshooting
+
+- **The target is not highlighted:** Check that the selector is valid and that the target element is present when the step starts. For a `data-tour` selector, check the matching attribute in the component template.
+- **A click step does not advance:** Confirm that the `waitFor` selector matches the highlighted target and that the target receives the click.
+- **A tool or group step advances unexpectedly:** Check the active-state logic in `clickOrAdvanceIfActive`. Group active states can be inconsistent, so verify the group’s rendered classes and attributes.
+- **A geometry step does not advance:** Confirm that the correct object collection is being watched and that the expected object is created after the step begins.
+- **The popover shows a translation key instead of text:** Check that the tour ID, step number, and `titleKey` or `descriptionKey` exactly match the messages in the `<i18n locale="en">` block.
+- **A step advances more than once or keeps reacting after the tour closes:** Make sure the wait condition returns cleanup for each watcher or event listener it creates.
